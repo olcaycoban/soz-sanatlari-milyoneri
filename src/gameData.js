@@ -298,24 +298,55 @@ export function artSummary(records) {
   });
 }
 
-export function buildReport(name, records) {
+export function standings(names, records) {
+  const rows = STAGES.map((stage, index) => {
+    const earned = earnedForStage(records, index);
+    const max = stageMax(stage);
+    const correct = correctCount(records, index);
+    return {
+      index,
+      name: (names[index] || "").trim() || `${index + 1}. yarışmacı`,
+      stage: stage.name,
+      eyebrow: stage.eyebrow,
+      earned,
+      max,
+      correct,
+      ratio: max ? earned / max : 0,
+    };
+  });
+  const ranked = [...rows].sort((a, b) => {
+    if (b.correct !== a.correct) return b.correct - a.correct;
+    if (b.ratio !== a.ratio) return b.ratio - a.ratio;
+    return a.index - b.index;
+  });
+  const leader = ranked[0];
+  const winners = ranked.filter(
+    (row) => row.correct === leader.correct && row.ratio === leader.ratio
+  );
+  return { rows, ranked, winners };
+}
+
+export function buildReport(names, records) {
+  const board = standings(names, records);
   const lines = [
     "Söz Sanatları Milyoneri",
-    `Yarışmacı: ${name}`,
     "7. sınıf Türkçe · Bir Hilal Uğruna",
-    "Her aşamanın puanı ayrı hesaplanmıştır.",
+    "Her aşamayı ayrı bir yarışmacı çözdü. Sıralama doğru sayısına göredir.",
     "",
   ];
 
-  STAGES.forEach((stage, index) => {
-    const earned = earnedForStage(records, index);
-    const right = correctCount(records, index);
+  board.ranked.forEach((row, place) => {
     lines.push(
-      `${stage.eyebrow} ${stage.name}: ${formatPoints(earned)} / ${formatPoints(
-        stageMax(stage)
-      )} puan · ${right}/3 doğru`
+      `${place + 1}. ${row.name} · ${row.eyebrow} ${row.stage}: ${row.correct}/3 doğru · ${formatPoints(row.earned)} puan`
     );
   });
+
+  lines.push(
+    "",
+    board.winners.length === 1
+      ? `Kazanan: ${board.winners[0].name}`
+      : `Berabere: ${board.winners.map((row) => row.name).join(", ")}`
+  );
 
   lines.push("", "Söz sanatları:");
   artSummary(records).forEach((art) => {

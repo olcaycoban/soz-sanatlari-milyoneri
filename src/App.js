@@ -10,26 +10,15 @@ import {
   earnedForStage,
   formatPoints,
   stageMax,
+  standings,
 } from "./gameData";
 
 const SAVE_KEY = "soz-sanatlari-milyoneri";
-
-const STARS = [
-  [8, 12],
-  [18, 28],
-  [30, 8],
-  [46, 18],
-  [62, 6],
-  [74, 22],
-  [88, 11],
-  [14, 48],
-  [92, 40],
-  [40, 16],
-];
+const EMPTY_NAMES = ["", "", "", ""];
 
 const initialState = {
   phase: "intro",
-  name: "",
+  names: [...EMPTY_NAMES],
   stageIndex: 0,
   questionIndex: 0,
   selected: null,
@@ -46,7 +35,8 @@ const initialState = {
 function readSave() {
   try {
     const data = JSON.parse(sessionStorage.getItem(SAVE_KEY) || "null");
-    if (!data || data.v !== 1) return null;
+    if (!data || data.v !== 2) return null;
+    if (!Array.isArray(data.names) || data.names.length !== 4) return null;
     if (!Array.isArray(data.records)) return null;
     if (data.stageIndex < 0 || data.stageIndex > 3) return null;
     if (data.questionIndex < 0 || data.questionIndex > 2) return null;
@@ -82,7 +72,7 @@ function readSave() {
       preview: "",
       copied: false,
       hiddenIds: Array.isArray(data.hiddenIds) ? data.hiddenIds : [],
-      name: String(data.name || "").slice(0, 40),
+      names: data.names.map((item) => String(item || "").slice(0, 24)),
     };
   } catch (error) {
     return null;
@@ -91,14 +81,17 @@ function readSave() {
 
 function reducer(state, action) {
   switch (action.type) {
-    case "name":
-      return { ...state, name: action.name };
+    case "name": {
+      const names = state.names.slice();
+      names[action.index] = action.name.slice(0, 24);
+      return { ...state, names };
+    }
     case "mute":
       return { ...state, muted: action.muted, preview: "" };
     case "preview":
       return { ...state, preview: action.preview };
     case "start":
-      return { ...state, phase: "briefing", name: action.name, copied: false };
+      return { ...state, phase: "briefing", names: action.names, copied: false };
     case "begin":
       return { ...state, phase: "play", selected: null, hiddenIds: [], dictOpen: false };
     case "select":
@@ -156,7 +149,7 @@ function reducer(state, action) {
     case "copied":
       return { ...state, copied: true };
     case "reset":
-      return { ...initialState, muted: state.muted };
+      return { ...initialState, names: [...EMPTY_NAMES], muted: state.muted };
     default:
       return state;
   }
@@ -185,17 +178,19 @@ export default function App() {
   );
 
   useEffect(() => {
-    getAudio().setMuted(state.muted);
-  }, [state.muted]);
+    const audio = getAudio();
+    audio.setMuted(state.muted);
+    if (state.muted || state.phase === "intro") audio.stopMusic();
+  }, [state.muted, state.phase]);
 
   useEffect(() => {
     if (state.phase === "reveal") return;
     sessionStorage.setItem(
       SAVE_KEY,
       JSON.stringify({
-        v: 1,
+        v: 2,
         phase: state.phase,
-        name: state.name,
+        names: state.names,
         stageIndex: state.stageIndex,
         questionIndex: state.questionIndex,
         selected: state.selected,
@@ -272,11 +267,13 @@ export default function App() {
   }, [state.phase, state.dictOpen, state.hiddenIds, state.selected]);
 
   function startGame() {
-    const name = state.name.trim();
-    if (name.length < 2) return;
-    getAudio().unlock();
-    getAudio().playTick();
-    dispatch({ type: "start", name });
+    const names = state.names.map((item) => item.trim());
+    if (names.some((item) => item.length < 2)) return;
+    const audio = getAudio();
+    audio.unlock().then(() => {
+      if (!state.muted) audio.startMusic();
+    });
+    dispatch({ type: "start", names });
   }
 
   function useFifty() {
@@ -304,7 +301,7 @@ export default function App() {
 
   async function copyReport() {
     try {
-      await navigator.clipboard.writeText(buildReport(state.name, state.records));
+      await navigator.clipboard.writeText(buildReport(state.names, state.records));
       dispatch({ type: "copied" });
     } catch {
       dispatch({ type: "copied" });
@@ -312,25 +309,16 @@ export default function App() {
   }
 
   function resetGame() {
+    getAudio().stopMusic();
     sessionStorage.removeItem(SAVE_KEY);
     dispatch({ type: "reset" });
   }
 
+  const contestant = state.names[state.stageIndex] || `${state.stageIndex + 1}. yarışmacı`;
+
   return (
     <div className="app" data-phase={state.phase}>
-      <div className="sky" aria-hidden="true">
-        <svg className="moon" viewBox="0 0 200 200">
-          <circle cx="90" cy="100" r="70" fill="#f3d48a" />
-          <circle cx="122" cy="78" r="58" fill="#10284a" />
-        </svg>
-        {STARS.map(([left, top]) => (
-          <span
-            key={`${left}-${top}`}
-            className="star"
-            style={{ left: `${left}%`, top: `${top}%`, animationDelay: `${left / 40}s` }}
-          />
-        ))}
-      </div>
+      <StudioSet result={state.phase === "explain" && record ? (record.correct ? "correct" : "wrong") : state.phase === "reveal" ? "lock" : ""} />
 
       <div className="shell">
         {state.phase !== "intro" && (
@@ -343,12 +331,18 @@ export default function App() {
               </p>
             </div>
             <div className="top-actions">
-              <span className="player-chip">{state.name}</span>
+              <span className="player-chip">{contestant}</span>
               <button
                 type="button"
                 className="ghost"
                 aria-pressed={state.muted}
-                onClick={() => dispatch({ type: "mute", muted: !state.muted })}
+                onClick={() => {
+                  const next = !state.muted;
+                  if (!next && state.phase !== "intro") {
+                    getAudio().unlock().then(() => getAudio().startMusic());
+                  }
+                  dispatch({ type: "mute", muted: next });
+                }}
               >
                 {state.muted ? "Ses kapalı" : "Ses açık"}
               </button>
@@ -358,10 +352,10 @@ export default function App() {
 
         {state.phase === "intro" && (
           <Intro
-            name={state.name}
+            names={state.names}
             preview={state.preview}
             muted={state.muted}
-            onName={(name) => dispatch({ type: "name", name })}
+            onName={(index, name) => dispatch({ type: "name", index, name })}
             onStart={startGame}
             onPreview={previewSound}
             onMute={() => dispatch({ type: "mute", muted: !state.muted })}
@@ -372,9 +366,13 @@ export default function App() {
           <Briefing
             stage={stage}
             records={state.records}
+            names={state.names}
+            contestant={contestant}
             onBegin={() => {
-              getAudio().unlock();
-              getAudio().playTick();
+              const audio = getAudio();
+              audio.unlock().then(() => {
+                if (!state.muted) audio.startMusic();
+              });
               dispatch({ type: "begin" });
             }}
           />
@@ -395,6 +393,7 @@ export default function App() {
             onFifty={useFifty}
             onDict={() => dispatch({ type: "dict" })}
             onContinue={() => dispatch({ type: "continue" })}
+            contestant={contestant}
           />
         )}
 
@@ -406,12 +405,14 @@ export default function App() {
             continueRef={continueRef}
             onNext={() => dispatch({ type: "nextStage" })}
             onFinal={() => dispatch({ type: "final" })}
+            contestant={contestant}
+            names={state.names}
           />
         )}
 
         {state.phase === "final" && (
           <Final
-            name={state.name}
+            names={state.names}
             records={state.records}
             copied={state.copied}
             continueRef={continueRef}
@@ -450,8 +451,8 @@ export default function App() {
   );
 }
 
-function Intro({ name, preview, muted, onName, onStart, onPreview, onMute }) {
-  const ready = name.trim().length >= 2;
+function Intro({ names, preview, muted, onName, onStart, onPreview, onMute }) {
+  const ready = names.every((item) => item.trim().length >= 2);
   const previewText =
     preview === "correct"
       ? "Doğru cevap sesi çaldı."
@@ -459,48 +460,38 @@ function Intro({ name, preview, muted, onName, onStart, onPreview, onMute }) {
         ? "Yanlış cevap sesi çaldı."
         : preview === "muted"
           ? "Ses kapalı. Önce sesi aç."
-          : "Sesler, cevap kilitlendikten sonra çalar.";
+          : "Yarışma başlayınca stüdyo müziği döner. Doğru ve yanlışın sesi ayrıdır.";
 
   return (
     <section className="panel hero">
       <p className="eyebrow">7. sınıf Türkçe · Bir Hilal Uğruna</p>
       <h1>Söz Sanatları Milyoneri</h1>
       <p className="lede">
-        Dört aşama, on iki soru. Her aşamada üç soru vardır ve her aşamanın puanı ayrı
-        hesaplanır. Bir aşamadaki doğru, diğer aşamanın puanına yazılmaz.
+        Dört yarışmacı, dört aşama. Her kişi yalnız kendi aşamasını cevaplar. Puanlar
+        birbirine eklenmez. Sonda skor tablosu, en çok doğruyu yapanı kazanan ilan eder.
       </p>
-      <ol className="stage-preview">
-        {STAGES.map((stage) => (
-          <li key={stage.id}>
-            <span>{stage.eyebrow}</span>
-            <strong>{stage.name}</strong>
-            <em>{formatPoints(stageMax(stage))} puan</em>
-          </li>
+      <div className="name-grid">
+        {STAGES.map((stage, index) => (
+          <label key={stage.id}>
+            <span>
+              {stage.eyebrow} · {stage.name}
+            </span>
+            <input
+              aria-label={`${stage.eyebrow} yarışmacısı`}
+              placeholder={`${index + 1}. yarışmacı`}
+              maxLength={24}
+              value={names[index]}
+              onChange={(event) => onName(index, event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") onStart();
+              }}
+            />
+          </label>
         ))}
-      </ol>
-      <ul className="art-row">
-        {ARTS.map((art) => (
-          <li key={art.name}>
-            <strong>{art.name}</strong>
-          </li>
-        ))}
-      </ul>
-      <div className="name-row">
-        <input
-          aria-label="Adın"
-          placeholder="Adın ve soyadın"
-          maxLength={40}
-          value={name}
-          autoComplete="name"
-          onChange={(event) => onName(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") onStart();
-          }}
-        />
-        <button type="button" className="primary" disabled={!ready} onClick={onStart}>
-          Yarışmaya başla
-        </button>
       </div>
+      <button type="button" className="primary start-wide" disabled={!ready} onClick={onStart}>
+        Yarışmaya başla
+      </button>
       <div className="sound-row">
         <button type="button" className="secondary" onClick={() => onPreview("correct")}>
           Doğru sesini dinle
@@ -533,18 +524,17 @@ function Intro({ name, preview, muted, onName, onStart, onPreview, onMute }) {
   );
 }
 
-function Briefing({ stage, records, onBegin }) {
+function Briefing({ stage, records, names, contestant, onBegin }) {
   return (
     <section className="panel center-card">
       <p className="eyebrow">{stage.eyebrow} / 4</p>
-      <h1>{stage.name}</h1>
-      <p className="lede">{stage.intro}</p>
+      <h1>{contestant}</h1>
       <p className="lede">
-        Bu aşama {formatPoints(stageMax(stage))} puana kadar çıkar ve sıfırdan başlar.
-        Puanı diğer aşamalara eklenmez.
+        {stage.name}. {stage.intro} Bu koltuk {formatPoints(stageMax(stage))} puana kadar
+        çıkar ve sıfırdan başlar.
       </p>
       {stage.reminder && <p className="reminder">{stage.reminder}</p>}
-      <Vaults records={records} current={stage.id - 1} />
+      <Vaults records={records} current={stage.id - 1} names={names} />
       <div className="stack-actions">
         <button type="button" className="primary" onClick={onBegin}>
           Aşamaya başla
@@ -565,6 +555,7 @@ function Play({
   onFifty,
   onDict,
   onContinue,
+  contestant,
 }) {
   const compact = question.choices.every((choice) => choice.text.length <= 22);
   const earned = earnedForStage(state.records, state.stageIndex);
@@ -574,7 +565,7 @@ function Play({
     <div className="play-layout">
       <div className="side">
         <section className="panel scorebox">
-          <p className="label">{stage.eyebrow} puanı</p>
+          <p className="label">{contestant}</p>
           <strong>{formatPoints(earned)}</strong>
           <span className="fine">Yalnızca bu aşama · tavan {formatPoints(stageMax(stage))}</span>
           <ol className="rungs">
@@ -601,15 +592,15 @@ function Play({
           </ol>
         </section>
         <section className="panel vault-card">
-          <p className="label">Dört ayrı kasa</p>
-          <Vaults records={state.records} current={state.stageIndex} />
+          <p className="label">Dört yarışmacı</p>
+          <Vaults records={state.records} current={state.stageIndex} names={state.names} />
           <p className="side-note">Doğru cevap yalnız bulunduğu aşamanın kasasına yazılır.</p>
         </section>
       </div>
 
       <section className="panel studio">
         <div className="studio-head">
-          <p className="prompt">{stage.name}</p>
+          <p className="prompt">{contestant} · {stage.name}</p>
           <span className="fine">
             Soru {state.questionIndex + 1} / 3 · Bu aşama {formatPoints(earned)}
           </span>
@@ -710,7 +701,7 @@ function Play({
   );
 }
 
-function StageEnd({ stage, stageIndex, records, continueRef, onNext, onFinal }) {
+function StageEnd({ stage, stageIndex, records, continueRef, onNext, onFinal, contestant, names }) {
   const earned = earnedForStage(records, stageIndex);
   const right = correctCount(records, stageIndex);
   const rows = records.filter((record) => record.stageIndex === stageIndex);
@@ -719,10 +710,10 @@ function StageEnd({ stage, stageIndex, records, continueRef, onNext, onFinal }) 
   return (
     <section className="panel center-card">
       <p className="eyebrow">{stage.eyebrow} bitti</p>
-      <h1>{stage.name}</h1>
+      <h1>{contestant}</h1>
       <p className="lede">
-        Bu aşamanın puanı: {formatPoints(earned)} / {formatPoints(stageMax(stage))}. Doğru
-        sayısı: {right} / 3. Bu sonuç diğer aşamalara eklenmez.
+        {stage.name}: {formatPoints(earned)} / {formatPoints(stageMax(stage))} puan. Doğru
+        sayısı: {right} / 3. Bu sonuç diğer yarışmacılara eklenmez.
       </p>
       <ol className="review-list">
         {rows.map((row) => (
@@ -740,11 +731,11 @@ function StageEnd({ stage, stageIndex, records, continueRef, onNext, onFinal }) 
           </li>
         ))}
       </ol>
-      <Vaults records={records} current={stageIndex} />
+      <Vaults records={records} current={stageIndex} names={names} />
       <div className="stack-actions">
         {last ? (
           <button type="button" className="primary" ref={continueRef} onClick={onFinal}>
-            Dört aşamanın karnesi
+            Skor tablosu
           </button>
         ) : (
           <button type="button" className="primary" ref={continueRef} onClick={onNext}>
@@ -756,37 +747,39 @@ function StageEnd({ stage, stageIndex, records, continueRef, onNext, onFinal }) 
   );
 }
 
-function Final({ name, records, copied, continueRef, onCopy, onReset }) {
+function Final({ names, records, copied, continueRef, onCopy, onReset }) {
   const arts = artSummary(records);
-  const million = records.find((record) => record.points === 1000000 && record.correct);
+  const board = standings(names, records);
+  const tied = board.winners.length > 1;
 
   return (
     <section className="panel hero">
-      <p className="eyebrow">Ölçme sonucu</p>
-      <h1>{name}</h1>
+      <p className="eyebrow">Skor tablosu</p>
+      <h1>{tied ? "Berabere" : board.winners[0].name}</h1>
       <p className="lede">
-        Dört aşama ayrı ayrı hesaplandı. Aşağıdaki dört kasa birbirine eklenmez; her biri
-        kendi sonucu olarak okunur.
+        {tied
+          ? `${board.winners.map((row) => row.name).join(" ve ")} aynı doğru sayısında.`
+          : `${board.winners[0].name} kazandı.`}{" "}
+        Sıralama doğru sayısına göredir. Her aşamanın puanı yalnız o yarışmacının kasasındadır.
       </p>
-      {million && <p className="million">Zirve sorusunu bildin: 1.000.000 puan Aşama 4 kasasına yazıldı.</p>}
-      <div className="final-grid">
-        {STAGES.map((stage, index) => {
-          const earned = earnedForStage(records, index);
-          const max = stageMax(stage);
-          const right = correctCount(records, index);
+      <ol className="scoreboard">
+        {board.ranked.map((row, place) => {
+          const winner = board.winners.some((item) => item.index === row.index);
           return (
-            <article key={stage.id} className="panel final-card">
-              <p className="eyebrow">{stage.eyebrow}</p>
-              <h2>{stage.name}</h2>
-              <strong>{formatPoints(earned)}</strong>
-              <span className="fine">/ {formatPoints(max)} puan · {right}/3 doğru</span>
-              <div className="bar" aria-hidden="true">
-                <span style={{ width: `${max ? (earned / max) * 100 : 0}%` }} />
-              </div>
-            </article>
+            <li key={row.index} className={winner ? "winner" : ""}>
+              <span className="place">{place + 1}</span>
+              <span>
+                <strong>{row.name}</strong>
+                <small>
+                  {row.eyebrow} · {row.stage}
+                </small>
+              </span>
+              <b>{row.correct}/3</b>
+              <em>{formatPoints(row.earned)}</em>
+            </li>
           );
         })}
-      </div>
+      </ol>
       <h2>Söz sanatlarına göre</h2>
       <ul className="art-report">
         {arts.map((art) => (
@@ -813,7 +806,7 @@ function Final({ name, records, copied, continueRef, onCopy, onReset }) {
   );
 }
 
-function Vaults({ records, current }) {
+function Vaults({ records, current, names }) {
   return (
     <ol className="vaults">
       {STAGES.map((stage, index) => {
@@ -824,12 +817,52 @@ function Vaults({ records, current }) {
             <span>
               {stage.eyebrow}
               <br />
-              {stage.name}
+              {names[index] || stage.name}
             </span>
             <b>{value}</b>
           </li>
         );
       })}
     </ol>
+  );
+}
+
+function StudioSet({ result }) {
+  const seats = Array.from({ length: 18 }, (_, index) => index);
+  return (
+    <div className={`set result-${result || "idle"}`} aria-hidden="true">
+      <div className="beam beam-left" />
+      <div className="beam beam-right" />
+      <div className="audience audience-left">
+        {seats.map((seat) => (
+          <span key={seat} style={{ animationDelay: `${(seat % 6) * 0.25}s` }} />
+        ))}
+      </div>
+      <div className="audience audience-right">
+        {seats.map((seat) => (
+          <span key={seat} style={{ animationDelay: `${(seat % 6) * 0.3}s` }} />
+        ))}
+      </div>
+      <div className="screen">
+        <div className="screen-ring" />
+        <Crescent className="screen-mark" />
+      </div>
+      <div className="floor-wrap">
+        <svg className="floor" viewBox="0 0 200 200">
+          <circle cx="100" cy="100" r="96" fill="#d7e6ff" />
+          <circle cx="100" cy="100" r="78" fill="none" stroke="#2f63ff" strokeWidth="5" />
+          <circle cx="100" cy="100" r="58" fill="none" stroke="#2454e6" strokeWidth="3" />
+          <circle cx="100" cy="100" r="36" fill="none" stroke="#ff9a1f" strokeWidth="2" />
+          <g className="ribbon" fill="none" stroke="#ff9a1f" strokeWidth="5" strokeLinecap="round">
+            <path d="M100 18c28 16 42 40 36 62s-28 34-36 52 8 36 0 50" />
+            <path d="M100 18c-28 16-42 40-36 62s28 34 36 52-8 36 0 50" />
+            <path d="M18 100c16-28 40-42 62-36s34 28 52 36 36-8 50 0" />
+            <path d="M18 100c16 28 40 42 62 36s34-28 52-36 36 8 50 0" />
+          </g>
+        </svg>
+      </div>
+      <div className="seat seat-left" />
+      <div className="seat seat-right" />
+    </div>
   );
 }

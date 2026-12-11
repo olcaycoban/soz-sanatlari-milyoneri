@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import App from "./App";
-import { STAGES, earnedForStage, formatPoints, stageMax } from "./gameData";
+import { STAGES, earnedForStage, formatPoints, stageMax, standings } from "./gameData";
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -33,6 +33,25 @@ test("aşama puanları birbirine karışmaz", () => {
   expect(stageMax(STAGES[0])).toBe(8000);
   expect(stageMax(STAGES[3])).toBe(2250000);
   expect(formatPoints(1000000)).toBe("1.000.000");
+});
+
+test("kazanan doğru sayısına göre belirlenir", () => {
+  const names = ["Ayşe", "Berk", "Cem", "Deniz"];
+  const records = [
+    { stageIndex: 0, earned: 1000, correct: true },
+    { stageIndex: 0, earned: 2000, correct: true },
+    { stageIndex: 0, earned: 5000, correct: true },
+    { stageIndex: 3, earned: 1000000, correct: true },
+  ];
+  const board = standings(names, records);
+  expect(board.winners.map((row) => row.name)).toEqual(["Ayşe"]);
+  expect(board.ranked[0].correct).toBe(3);
+  expect(board.ranked.map((row) => row.name)).toEqual(["Ayşe", "Deniz", "Berk", "Cem"]);
+});
+
+test("dört yarışmacı alanı vardır", () => {
+  render(<App />);
+  expect(screen.getAllByPlaceholderText(/yarışmacı/)).toHaveLength(4);
 });
 
 test("her sorunun tek doğru şıkkı ve açıklaması vardır", () => {
