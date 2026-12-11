@@ -9,6 +9,8 @@ import {
   correctCount,
   earnedForStage,
   formatPoints,
+  pointsFor,
+  QUESTION_SECONDS,
   stageMax,
   standings,
 } from "./gameData";
@@ -27,6 +29,9 @@ const initialState = {
   dictUsed: false,
   dictOpen: false,
   records: [],
+  remaining: QUESTION_SECONDS,
+  scoredSeconds: QUESTION_SECONDS,
+  timedOut: false,
   muted: false,
   preview: "",
   copied: false,
@@ -35,7 +40,7 @@ const initialState = {
 function readSave() {
   try {
     const data = JSON.parse(sessionStorage.getItem(SAVE_KEY) || "null");
-    if (!data || data.v !== 2) return null;
+    if (!data || data.v !== 3) return null;
     if (!Array.isArray(data.names) || data.names.length !== 4) return null;
     if (!Array.isArray(data.records)) return null;
     if (data.stageIndex < 0 || data.stageIndex > 3) return null;
@@ -93,7 +98,19 @@ function reducer(state, action) {
     case "start":
       return { ...state, phase: "briefing", names: action.names, copied: false };
     case "begin":
-      return { ...state, phase: "play", selected: null, hiddenIds: [], dictOpen: false };
+      return {
+        ...state,
+        phase: "play",
+        selected: null,
+        hiddenIds: [],
+        dictOpen: false,
+        remaining: QUESTION_SECONDS,
+        scoredSeconds: QUESTION_SECONDS,
+        timedOut: false,
+      };
+    case "tick":
+      if (state.phase !== "play" || state.remaining === action.remaining) return state;
+      return { ...state, remaining: action.remaining };
     case "select":
       if (state.phase !== "play" || state.hiddenIds.includes(action.id)) return state;
       return { ...state, selected: action.id };
@@ -112,7 +129,24 @@ function reducer(state, action) {
       return { ...state, dictOpen: false };
     case "lock":
       if (state.phase !== "play" || !state.selected) return state;
-      return { ...state, phase: "reveal", dictOpen: false };
+      return {
+        ...state,
+        phase: "reveal",
+        dictOpen: false,
+        scoredSeconds: state.remaining,
+        timedOut: false,
+      };
+    case "timeout":
+      if (state.phase !== "play") return state;
+      return {
+        ...state,
+        phase: "reveal",
+        selected: null,
+        dictOpen: false,
+        remaining: 0,
+        scoredSeconds: 0,
+        timedOut: true,
+      };
     case "result":
       if (state.records.some((record) => record.key === action.record.key)) {
         return { ...state, phase: "explain" };
@@ -128,9 +162,19 @@ function reducer(state, action) {
           selected: null,
           hiddenIds: [],
           dictOpen: false,
+          remaining: QUESTION_SECONDS,
+          scoredSeconds: QUESTION_SECONDS,
+          timedOut: false,
         };
       }
-      return { ...state, phase: "stageEnd", selected: null, hiddenIds: [], dictOpen: false };
+      return {
+        ...state,
+        phase: "stageEnd",
+        selected: null,
+        hiddenIds: [],
+        dictOpen: false,
+        timedOut: false,
+      };
     }
     case "nextStage":
       return {
@@ -143,6 +187,9 @@ function reducer(state, action) {
         fiftyUsed: false,
         dictUsed: false,
         dictOpen: false,
+        remaining: QUESTION_SECONDS,
+        scoredSeconds: QUESTION_SECONDS,
+        timedOut: false,
       };
     case "final":
       return { ...state, phase: "final" };
@@ -180,15 +227,38 @@ export default function App() {
   useEffect(() => {
     const audio = getAudio();
     audio.setMuted(state.muted);
-    if (state.muted || state.phase === "intro") audio.stopMusic();
+    const answering = state.phase === "reveal" || state.phase === "explain";
+    if (state.muted || answering) audio.stopMusic();
   }, [state.muted, state.phase]);
+
+  useEffect(() => {
+    function wake() {
+      if (state.muted) return;
+      if (state.phase === "reveal" || state.phase === "explain") return;
+      const audio = getAudio();
+      audio.unlock().then(() => audio.startMusic());
+    }
+    window.addEventListener("pointerdown", wake);
+    return () => window.removeEventListener("pointerdown", wake);
+  }, [state.muted, state.phase]);
+
+  useEffect(() => {
+    if (state.phase !== "play") return undefined;
+    const deadline = Date.now() + QUESTION_SECONDS * 1000;
+    const id = window.setInterval(() => {
+      const left = Math.ceil((deadline - Date.now()) / 1000);
+      if (left <= 0) dispatch({ type: "timeout" });
+      else dispatch({ type: "tick", remaining: left });
+    }, 200);
+    return () => window.clearInterval(id);
+  }, [state.phase, state.stageIndex, state.questionIndex]);
 
   useEffect(() => {
     if (state.phase === "reveal") return;
     sessionStorage.setItem(
       SAVE_KEY,
       JSON.stringify({
-        v: 2,
+        v: 3,
         phase: state.phase,
         names: state.names,
         stageIndex: state.stageIndex,
@@ -208,9 +278,11 @@ export default function App() {
     const current = STAGES[state.stageIndex].questions[state.questionIndex];
     const selected = state.selected;
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    getAudio().playLock();
+    const timedOut = state.timedOut;
+    const secondsLeft = state.scoredSeconds;
+    if (!timedOut) getAudio().playLock();
     const timer = window.setTimeout(() => {
-      const correct = selected === current.answer;
+      const correct = !timedOut && selected === current.answer;
       const chosen = current.choices.find((choice) => choice.id === selected);
       const answer = current.choices.find((choice) => choice.id === current.answer);
       if (correct) getAudio().playCorrect();
@@ -222,19 +294,20 @@ export default function App() {
           stageIndex: state.stageIndex,
           questionIndex: state.questionIndex,
           art: current.art,
-          points: current.points,
-          earned: correct ? current.points : 0,
+          points: QUESTION_SECONDS,
+          earned: pointsFor(correct, secondsLeft),
           correct,
+          timedOut,
           chosenId: selected,
-          chosenText: chosen ? chosen.text : "—",
+          chosenText: chosen ? chosen.text : "Süre bitti",
           answerId: current.answer,
           answerText: answer.text,
           sentence: current.sentence || answer.text,
         },
       });
-    }, reduceMotion ? 400 : 2000);
+    }, timedOut ? 300 : reduceMotion ? 400 : 1600);
     return () => window.clearTimeout(timer);
-  }, [state.phase, state.stageIndex, state.questionIndex, state.selected]);
+  }, [state.phase, state.stageIndex, state.questionIndex, state.selected, state.timedOut, state.scoredSeconds]);
 
   useEffect(() => {
     if (state.phase === "explain" || state.phase === "stageEnd" || state.phase === "final") {
@@ -308,10 +381,10 @@ export default function App() {
     }
   }
 
-  function resetGame() {
-    getAudio().stopMusic();
+  function goHome() {
     sessionStorage.removeItem(SAVE_KEY);
     dispatch({ type: "reset" });
+    if (!state.muted) getAudio().unlock().then(() => getAudio().startMusic());
   }
 
   const contestant = state.names[state.stageIndex] || `${state.stageIndex + 1}. yarışmacı`;
@@ -331,6 +404,9 @@ export default function App() {
               </p>
             </div>
             <div className="top-actions">
+              <button type="button" className="ghost" onClick={goHome}>
+                Ana ekran
+              </button>
               <span className="player-chip">{contestant}</span>
               <button
                 type="button"
@@ -338,7 +414,7 @@ export default function App() {
                 aria-pressed={state.muted}
                 onClick={() => {
                   const next = !state.muted;
-                  if (!next && state.phase !== "intro") {
+                  if (!next && state.phase !== "reveal" && state.phase !== "explain") {
                     getAudio().unlock().then(() => getAudio().startMusic());
                   }
                   dispatch({ type: "mute", muted: next });
@@ -392,7 +468,10 @@ export default function App() {
             onLock={() => dispatch({ type: "lock" })}
             onFifty={useFifty}
             onDict={() => dispatch({ type: "dict" })}
-            onContinue={() => dispatch({ type: "continue" })}
+            onContinue={() => {
+              if (!state.muted) getAudio().unlock().then(() => getAudio().startMusic());
+              dispatch({ type: "continue" });
+            }}
             contestant={contestant}
           />
         )}
@@ -417,7 +496,7 @@ export default function App() {
             copied={state.copied}
             continueRef={continueRef}
             onCopy={copyReport}
-            onReset={resetGame}
+            onReset={goHome}
           />
         )}
       </div>
@@ -460,15 +539,15 @@ function Intro({ names, preview, muted, onName, onStart, onPreview, onMute }) {
         ? "Yanlış cevap sesi çaldı."
         : preview === "muted"
           ? "Ses kapalı. Önce sesi aç."
-          : "Yarışma başlayınca stüdyo müziği döner. Doğru ve yanlışın sesi ayrıdır.";
+          : "Müzik ana ekranda da döner. Cevap açılınca fon susar.";
 
   return (
     <section className="panel hero">
       <p className="eyebrow">7. sınıf Türkçe · Bir Hilal Uğruna</p>
       <h1>Söz Sanatları Milyoneri</h1>
       <p className="lede">
-        Dört yarışmacı, dört aşama. Her kişi yalnız kendi aşamasını cevaplar. Puanlar
-        birbirine eklenmez. Sonda skor tablosu, en çok doğruyu yapanı kazanan ilan eder.
+        Dört yarışmacı, dört aşama. Her soru 30 saniyedir ve herkes için aynıdır: doğru
+        cevap, ekranda kalan saniye kadar puan getirir. En yüksek puan kazanır.
       </p>
       <div className="name-grid">
         {STAGES.map((stage, index) => (
@@ -530,8 +609,8 @@ function Briefing({ stage, records, names, contestant, onBegin }) {
       <p className="eyebrow">{stage.eyebrow} / 4</p>
       <h1>{contestant}</h1>
       <p className="lede">
-        {stage.name}. {stage.intro} Bu koltuk {formatPoints(stageMax(stage))} puana kadar
-        çıkar ve sıfırdan başlar.
+        {stage.name}. {stage.intro} Her soruda {QUESTION_SECONDS} saniye var. Doğru cevap,
+        kalan saniye kadar puan yazar. Bu aşama en çok {formatPoints(stageMax(stage))} puandır.
       </p>
       {stage.reminder && <p className="reminder">{stage.reminder}</p>}
       <Vaults records={records} current={stage.id - 1} names={names} />
@@ -582,10 +661,8 @@ function Play({
                   : "";
               return (
                 <li key={item.id} className={`rung ${rungClass}`}>
-                  <span>{formatPoints(item.points)}</span>
-                  <span>
-                    {item.points === 1000000 ? "milyonerlik" : itemRecord?.correct ? "doğru" : itemRecord ? "yanlış" : ""}
-                  </span>
+                  <span>Soru {index + 1}</span>
+                  <span>{itemRecord ? `${formatPoints(itemRecord.earned)} puan` : `${QUESTION_SECONDS} sn`}</span>
                 </li>
               );
             })}
@@ -600,10 +677,17 @@ function Play({
 
       <section className="panel studio">
         <div className="studio-head">
-          <p className="prompt">{contestant} · {stage.name}</p>
-          <span className="fine">
-            Soru {state.questionIndex + 1} / 3 · Bu aşama {formatPoints(earned)}
-          </span>
+          <p className="prompt">
+            {contestant} · Soru {state.questionIndex + 1}/3
+          </p>
+          <div
+            className={`timer ${state.remaining <= 5 ? "danger" : state.remaining <= 10 ? "warn" : ""}`}
+            aria-live="polite"
+            aria-atomic="true"
+          >
+            <strong>{state.phase === "play" ? state.remaining : state.scoredSeconds}</strong>
+            <small>sn</small>
+          </div>
         </div>
         {question.sentence ? (
           <>
@@ -647,7 +731,7 @@ function Play({
 
         {showing && (
           <div className={`result-banner ${record.correct ? "good" : "bad"}`} role="status">
-            <h3>{record.correct ? "Doğru" : "Yanlış"}</h3>
+            <h3>{record.timedOut ? "Süre bitti" : record.correct ? "Doğru" : "Yanlış"}</h3>
             <p className="sound-caption">
               {state.muted
                 ? "Ses kapalı."
@@ -656,15 +740,16 @@ function Play({
                   : "Yanlış cevap sesi çaldı."}
             </p>
             <p>{question.explanation}</p>
-            {!record.correct && (
+            {!record.correct && !record.timedOut && (
               <p>
                 Senin şıkkın: {record.chosenId}) {record.chosenText}. Doğru cevap: {record.answerId}) {record.answerText}.
               </p>
             )}
+            {record.timedOut && <p>Doğru cevap: {record.answerId}) {record.answerText}.</p>}
             <p>
               {record.correct
-                ? `${formatPoints(record.earned)} puan bu aşamaya yazıldı.`
-                : "Bu sorudan puana bir şey yazılmadı."}{" "}
+                ? `${formatPoints(record.earned)} puan yazıldı. Kalan saniye kadar.`
+                : "Bu sorudan puan yazılmadı."}{" "}
               Aşama puanın: {formatPoints(earned)}.
             </p>
             <button type="button" className="primary" ref={continueRef} onClick={onContinue}>
@@ -760,7 +845,7 @@ function Final({ names, records, copied, continueRef, onCopy, onReset }) {
         {tied
           ? `${board.winners.map((row) => row.name).join(" ve ")} aynı doğru sayısında.`
           : `${board.winners[0].name} kazandı.`}{" "}
-        Sıralama doğru sayısına göredir. Her aşamanın puanı yalnız o yarışmacının kasasındadır.
+        Sıralama puana göredir. Her soru en çok 30 puandır ve dört yarışmacı için aynıdır.
       </p>
       <ol className="scoreboard">
         {board.ranked.map((row, place) => {

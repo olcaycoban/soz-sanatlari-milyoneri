@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import App from "./App";
-import { STAGES, earnedForStage, formatPoints, stageMax, standings } from "./gameData";
+import { QUESTION_SECONDS, STAGES, earnedForStage, pointsFor, stageMax, standings } from "./gameData";
 
 beforeEach(() => {
   sessionStorage.clear();
@@ -30,22 +30,23 @@ test("aşama puanları birbirine karışmaz", () => {
   expect(earnedForStage(records, 1)).toBe(10000);
   expect(earnedForStage(records, 2)).toBe(0);
   expect(earnedForStage(records, 3)).toBe(0);
-  expect(stageMax(STAGES[0])).toBe(8000);
-  expect(stageMax(STAGES[3])).toBe(2250000);
-  expect(formatPoints(1000000)).toBe("1.000.000");
+  expect(stageMax(STAGES[0])).toBe(90);
+  expect(stageMax(STAGES[3])).toBe(90);
+  expect(QUESTION_SECONDS).toBe(30);
+  expect(pointsFor(true, 18)).toBe(18);
+  expect(pointsFor(false, 18)).toBe(0);
+  expect(pointsFor(true, 40)).toBe(30);
 });
 
-test("kazanan doğru sayısına göre belirlenir", () => {
+test("kazanan puana göre belirlenir", () => {
   const names = ["Ayşe", "Berk", "Cem", "Deniz"];
   const records = [
-    { stageIndex: 0, earned: 1000, correct: true },
-    { stageIndex: 0, earned: 2000, correct: true },
-    { stageIndex: 0, earned: 5000, correct: true },
-    { stageIndex: 3, earned: 1000000, correct: true },
+    { stageIndex: 0, earned: 20, correct: true },
+    { stageIndex: 0, earned: 15, correct: true },
+    { stageIndex: 3, earned: 30, correct: true },
   ];
   const board = standings(names, records);
   expect(board.winners.map((row) => row.name)).toEqual(["Ayşe"]);
-  expect(board.ranked[0].correct).toBe(3);
   expect(board.ranked.map((row) => row.name)).toEqual(["Ayşe", "Deniz", "Berk", "Cem"]);
 });
 
@@ -61,6 +62,7 @@ test("her sorunun tek doğru şıkkı ve açıklaması vardır", () => {
       expect(question.choices.map((choice) => choice.id)).toEqual(["A", "B", "C", "D"]);
       const answer = question.choices.find((choice) => choice.id === question.answer);
       expect(answer).toBeTruthy();
+      expect(question.points).toBe(30);
       expect(question.explanation.length).toBeGreaterThan(30);
       arts.add(question.art);
       if (question.kind === "identify") {

@@ -1,3 +1,11 @@
+export const QUESTION_SECONDS = 30;
+
+export function pointsFor(correct, secondsLeft) {
+  if (!correct) return 0;
+  const seconds = Math.round(Number(secondsLeft) || 0);
+  return Math.max(0, Math.min(QUESTION_SECONDS, seconds));
+}
+
 export const ARTS = [
   {
     name: "Benzetme",
@@ -32,7 +40,7 @@ export const STAGES = [
         id: "q1",
         kind: "identify",
         art: "Benzetme",
-        points: 1000,
+        points: 30,
         prompt: "Bu cümlede hangi söz sanatı vardır?",
         sentence: "Mehmetçik, karanlıkta bir hilal gibi parlıyordu.",
         choices: [
@@ -49,7 +57,7 @@ export const STAGES = [
         id: "q2",
         kind: "identify",
         art: "Abartma",
-        points: 2000,
+        points: 30,
         prompt: "Bu cümlede hangi söz sanatı vardır?",
         sentence: "Mehmetçik'in sesi, o gece bütün şehirlerde aynı anda yankılandı.",
         choices: [
@@ -66,7 +74,7 @@ export const STAGES = [
         id: "q3",
         kind: "identify",
         art: "Tezat",
-        points: 5000,
+        points: 30,
         prompt: "Bu cümlede hangi söz sanatı vardır?",
         sentence: "O gece hem hüzün hem sevinç vardı.",
         choices: [
@@ -91,7 +99,7 @@ export const STAGES = [
         id: "q4",
         kind: "identify",
         art: "Kişileştirme",
-        points: 10000,
+        points: 30,
         prompt: "Bu cümlede hangi söz sanatı vardır?",
         sentence: "Yaşlı çınar, şehitliğin başında yıllardır nöbet tutuyordu.",
         choices: [
@@ -108,7 +116,7 @@ export const STAGES = [
         id: "q5",
         kind: "identify",
         art: "Konuşturma",
-        points: 25000,
+        points: 30,
         prompt: "Bu cümlede hangi söz sanatı vardır?",
         sentence: "Bayrak, rüzgârda doğrulup “Bu toprak benim yurdum.” dedi.",
         choices: [
@@ -125,7 +133,7 @@ export const STAGES = [
         id: "q6",
         kind: "identify",
         art: "Benzetme",
-        points: 50000,
+        points: 30,
         prompt: "Bu cümlede hangi söz sanatı vardır?",
         sentence: "Askerlerin azmi, kayalara tutunan kartallar gibi dimdikti.",
         choices: [
@@ -150,7 +158,7 @@ export const STAGES = [
         id: "q7",
         kind: "identify",
         art: "Tezat",
-        points: 100000,
+        points: 30,
         prompt: "Bu cümlede hangi söz sanatı vardır?",
         sentence: "Mehmetçik, en karanlık anda en aydınlık kararını verdi.",
         choices: [
@@ -167,7 +175,7 @@ export const STAGES = [
         id: "q8",
         kind: "identify",
         art: "Abartma",
-        points: 200000,
+        points: 30,
         prompt: "Bu cümlede hangi söz sanatı vardır?",
         sentence: "Bir hilal uğruna tek nefeste üç günlük yolu aldı.",
         choices: [
@@ -184,7 +192,7 @@ export const STAGES = [
         id: "q9",
         kind: "identify",
         art: "Kişileştirme",
-        points: 400000,
+        points: 30,
         prompt: "Bu cümlede hangi söz sanatı vardır?",
         sentence: "Rüzgâr, şehitliğin üstünde usulca dolaşıp yaprakları okşuyordu.",
         choices: [
@@ -211,7 +219,7 @@ export const STAGES = [
         id: "q10",
         kind: "identify",
         art: "Konuşturma",
-        points: 500000,
+        points: 30,
         prompt: "Bu cümlede hangi söz sanatı vardır?",
         sentence:
           "Toprak, eğilip Mehmetçik'in kulağına “Rahat uyu, ben buradayım.” diye fısıldadı.",
@@ -229,7 +237,7 @@ export const STAGES = [
         id: "q11",
         kind: "which",
         art: "Tezat",
-        points: 750000,
+        points: 30,
         prompt: "Aşağıdaki cümlelerin hangisinde tezat vardır?",
         sentence: "",
         choices: [
@@ -246,7 +254,7 @@ export const STAGES = [
         id: "q12",
         kind: "which",
         art: "Konuşturma",
-        points: 1000000,
+        points: 30,
         prompt: "Aşağıdaki cümlelerin hangisinde konuşturma vardır?",
         sentence: "",
         choices: [
@@ -271,7 +279,7 @@ export function formatPoints(value) {
 }
 
 export function stageMax(stage) {
-  return stage.questions.reduce((sum, question) => sum + question.points, 0);
+  return stage.questions.length * QUESTION_SECONDS;
 }
 
 export function earnedForStage(records, stageIndex) {
@@ -315,14 +323,12 @@ export function standings(names, records) {
     };
   });
   const ranked = [...rows].sort((a, b) => {
+    if (b.earned !== a.earned) return b.earned - a.earned;
     if (b.correct !== a.correct) return b.correct - a.correct;
-    if (b.ratio !== a.ratio) return b.ratio - a.ratio;
     return a.index - b.index;
   });
   const leader = ranked[0];
-  const winners = ranked.filter(
-    (row) => row.correct === leader.correct && row.ratio === leader.ratio
-  );
+  const winners = ranked.filter((row) => row.earned === leader.earned);
   return { rows, ranked, winners };
 }
 
@@ -331,7 +337,7 @@ export function buildReport(names, records) {
   const lines = [
     "Söz Sanatları Milyoneri",
     "7. sınıf Türkçe · Bir Hilal Uğruna",
-    "Her aşamayı ayrı bir yarışmacı çözdü. Sıralama doğru sayısına göredir.",
+    "Her aşamayı ayrı bir yarışmacı çözdü. Her soru 30 saniyedir. Doğru cevap, kalan saniye kadar puan getirir.",
     "",
   ];
 
