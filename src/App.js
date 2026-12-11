@@ -597,7 +597,6 @@ function Play({
   onContinue,
   contestant,
 }) {
-  const compact = question.choices.every((choice) => choice.text.length <= 22);
   const earned = earnedForStage(state.records, state.stageIndex);
   const showing = state.phase === "explain" && record;
 
@@ -658,7 +657,7 @@ function Play({
         ) : (
           <h2 className="sentence">{question.prompt}</h2>
         )}
-        <div className={`choices ${compact ? "compact" : ""}`}>
+        <div className="choices">
           {question.choices.map((choice) => {
             const hidden = state.hiddenIds.includes(choice.id);
             const selected = state.selected === choice.id;
@@ -800,12 +799,11 @@ function Final({ names, records, copied, continueRef, onCopy, onReset }) {
 
   return (
     <section className="panel hero">
-      <p className="eyebrow">Skor tablosu</p>
-      <h1>{tied ? "Berabere" : board.winners[0].name}</h1>
+      <Champion board={board} tied={tied} />
       <p className="lede">
         {tied
-          ? `${board.winners.map((row) => row.name).join(" ve ")} aynı doğru sayısında.`
-          : `${board.winners[0].name} kazandı.`}{" "}
+          ? `${board.winners.map((row) => row.name).join(" ve ")} aynı puanda birinci.`
+          : `${board.winners[0].name} birinci oldu.`}{" "}
         Sıralama puana göredir. Her soru en çok 30 puandır ve dört yarışmacı için aynıdır.
       </p>
       <ol className="scoreboard">
@@ -849,6 +847,37 @@ function Final({ names, records, copied, continueRef, onCopy, onReset }) {
         </button>
       </div>
     </section>
+  );
+}
+
+function Champion({ board, tied }) {
+  const pieces = Array.from({ length: 32 }, (_, index) => index);
+  const colors = ["#ffd56a", "#ff9a1f", "#fff4d2", "#7eb0ff", "#f3d48a"];
+  const names = board.winners.map((row) => row.name);
+
+  return (
+    <div className="champ">
+      <div className="confetti" aria-hidden="true">
+        {pieces.map((piece) => (
+          <span
+            key={piece}
+            style={{
+              left: `${(piece * 19) % 100}%`,
+              animationDelay: `${(piece % 10) * 0.14}s`,
+              animationDuration: `${2.1 + (piece % 5) * 0.32}s`,
+              background: colors[piece % colors.length],
+              width: piece % 3 === 0 ? 7 : 9,
+              height: piece % 2 === 0 ? 14 : 10,
+            }}
+          />
+        ))}
+      </div>
+      <div className="champ-medal" aria-hidden="true">
+        <span>1</span>
+      </div>
+      <p className="eyebrow">{tied ? "Birinciler" : "Birinci"}</p>
+      <h1>{tied ? names.join(" · ") : names[0]}</h1>
+    </div>
   );
 }
 
