@@ -33,7 +33,6 @@ const initialState = {
   scoredSeconds: QUESTION_SECONDS,
   timedOut: false,
   muted: false,
-  preview: "",
   copied: false,
 };
 
@@ -74,7 +73,6 @@ function readSave() {
       records,
       phase,
       dictOpen: false,
-      preview: "",
       copied: false,
       hiddenIds: Array.isArray(data.hiddenIds) ? data.hiddenIds : [],
       names: data.names.map((item) => String(item || "").slice(0, 24)),
@@ -92,9 +90,7 @@ function reducer(state, action) {
       return { ...state, names };
     }
     case "mute":
-      return { ...state, muted: action.muted, preview: "" };
-    case "preview":
-      return { ...state, preview: action.preview };
+      return { ...state, muted: action.muted };
     case "start":
       return { ...state, phase: "briefing", names: action.names, copied: false };
     case "begin":
@@ -361,17 +357,6 @@ export default function App() {
     dispatch({ type: "fifty", hiddenIds: wrong.slice(0, 2) });
   }
 
-  function previewSound(kind) {
-    if (state.muted) {
-      dispatch({ type: "preview", preview: "muted" });
-      return;
-    }
-    getAudio().unlock();
-    if (kind === "correct") getAudio().playCorrect();
-    else getAudio().playWrong();
-    dispatch({ type: "preview", preview: kind });
-  }
-
   async function copyReport() {
     try {
       await navigator.clipboard.writeText(buildReport(state.names, state.records));
@@ -429,12 +414,8 @@ export default function App() {
         {state.phase === "intro" && (
           <Intro
             names={state.names}
-            preview={state.preview}
-            muted={state.muted}
             onName={(index, name) => dispatch({ type: "name", index, name })}
             onStart={startGame}
-            onPreview={previewSound}
-            onMute={() => dispatch({ type: "mute", muted: !state.muted })}
           />
         )}
 
@@ -530,16 +511,8 @@ export default function App() {
   );
 }
 
-function Intro({ names, preview, muted, onName, onStart, onPreview, onMute }) {
+function Intro({ names, onName, onStart }) {
   const ready = names.every((item) => item.trim().length >= 2);
-  const previewText =
-    preview === "correct"
-      ? "Doğru cevap sesi çaldı."
-      : preview === "wrong"
-        ? "Yanlış cevap sesi çaldı."
-        : preview === "muted"
-          ? "Ses kapalı. Önce sesi aç."
-          : "Müzik ana ekranda da döner. Cevap açılınca fon susar.";
 
   return (
     <section className="panel hero">
@@ -571,18 +544,6 @@ function Intro({ names, preview, muted, onName, onStart, onPreview, onMute }) {
       <button type="button" className="primary start-wide" disabled={!ready} onClick={onStart}>
         Yarışmaya başla
       </button>
-      <div className="sound-row">
-        <button type="button" className="secondary" onClick={() => onPreview("correct")}>
-          Doğru sesini dinle
-        </button>
-        <button type="button" className="secondary" onClick={() => onPreview("wrong")}>
-          Yanlış sesini dinle
-        </button>
-        <button type="button" className="ghost" aria-pressed={muted} onClick={onMute}>
-          {muted ? "Sesi aç" : "Sesi kapat"}
-        </button>
-        <span className="fine">{previewText}</span>
-      </div>
       <details className="details">
         <summary>Yarışmadan önce sanatları hatırla</summary>
         <ul>
