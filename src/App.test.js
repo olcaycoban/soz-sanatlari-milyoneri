@@ -1,8 +1,55 @@
-import { render, screen } from '@testing-library/react';
-import App from './App';
+import { render, screen } from "@testing-library/react";
+import App from "./App";
+import { STAGES, earnedForStage, formatPoints, stageMax } from "./gameData";
 
-test('renders learn react link', () => {
+beforeEach(() => {
+  sessionStorage.clear();
+});
+
+test("başlığı gösterir", () => {
   render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+  expect(
+    screen.getByRole("heading", { name: "Söz Sanatları Milyoneri" })
+  ).toBeInTheDocument();
+});
+
+test("her aşamada üç soru vardır", () => {
+  expect(STAGES).toHaveLength(4);
+  STAGES.forEach((stage) => {
+    expect(stage.questions).toHaveLength(3);
+  });
+});
+
+test("aşama puanları birbirine karışmaz", () => {
+  const records = [
+    { stageIndex: 0, earned: 1000, correct: true },
+    { stageIndex: 0, earned: 0, correct: false },
+    { stageIndex: 1, earned: 10000, correct: true },
+  ];
+  expect(earnedForStage(records, 0)).toBe(1000);
+  expect(earnedForStage(records, 1)).toBe(10000);
+  expect(earnedForStage(records, 2)).toBe(0);
+  expect(earnedForStage(records, 3)).toBe(0);
+  expect(stageMax(STAGES[0])).toBe(8000);
+  expect(stageMax(STAGES[3])).toBe(2250000);
+  expect(formatPoints(1000000)).toBe("1.000.000");
+});
+
+test("her sorunun tek doğru şıkkı ve açıklaması vardır", () => {
+  const arts = new Set();
+  STAGES.forEach((stage) => {
+    stage.questions.forEach((question) => {
+      expect(question.choices.map((choice) => choice.id)).toEqual(["A", "B", "C", "D"]);
+      const answer = question.choices.find((choice) => choice.id === question.answer);
+      expect(answer).toBeTruthy();
+      expect(question.explanation.length).toBeGreaterThan(30);
+      arts.add(question.art);
+      if (question.kind === "identify") {
+        expect(answer.text).toBe(question.art);
+      }
+    });
+  });
+  expect(arts).toEqual(
+    new Set(["Benzetme", "Kişileştirme", "Konuşturma", "Tezat", "Abartma"])
+  );
 });

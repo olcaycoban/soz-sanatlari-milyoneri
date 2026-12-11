@@ -1,0 +1,326 @@
+export const ARTS = [
+  {
+    name: "Benzetme",
+    hint: "Bir varlık, başka bir varlığa genellikle “gibi” ya da “kadar” ile benzetilir.",
+  },
+  {
+    name: "Kişileştirme",
+    hint: "İnsan dışındaki varlığa insan özelliği verilir. Konuşma yoksa sanat kişileştirmedir.",
+  },
+  {
+    name: "Konuşturma",
+    hint: "İnsan dışındaki varlık söz söyler. Cümle kurup konuşuyorsa cevap konuşturmadır.",
+  },
+  {
+    name: "Tezat",
+    hint: "Birbirine zıt kavramlar aynı cümlede karşı karşıya getirilir.",
+  },
+  {
+    name: "Abartma",
+    hint: "Bir durum, olduğundan çok daha büyük ya da çok daha küçük gösterilir.",
+  },
+];
+
+export const STAGES = [
+  {
+    id: 1,
+    name: "Hilalin Işığı",
+    eyebrow: "Aşama 1",
+    intro: "İlk basamak. Cümledeki en belirgin söz sanatını bul.",
+    questions: [
+      {
+        id: "q1",
+        kind: "identify",
+        art: "Benzetme",
+        points: 1000,
+        prompt: "Bu cümlede hangi söz sanatı vardır?",
+        sentence: "Mehmetçik, karanlıkta bir hilal gibi parlıyordu.",
+        choices: [
+          { id: "A", text: "Kişileştirme" },
+          { id: "B", text: "Benzetme" },
+          { id: "C", text: "Tezat" },
+          { id: "D", text: "Abartma" },
+        ],
+        answer: "B",
+        explanation:
+          "Mehmetçik, hilale “gibi” edatıyla benzetilmiştir. Benzeyen Mehmetçik, kendisine benzetilen hilaldir. Bu söz sanatı benzetmedir.",
+      },
+      {
+        id: "q2",
+        kind: "identify",
+        art: "Abartma",
+        points: 2000,
+        prompt: "Bu cümlede hangi söz sanatı vardır?",
+        sentence: "Mehmetçik'in sesi, o gece bütün şehirlerde aynı anda yankılandı.",
+        choices: [
+          { id: "A", text: "Kişileştirme" },
+          { id: "B", text: "Konuşturma" },
+          { id: "C", text: "Tezat" },
+          { id: "D", text: "Abartma" },
+        ],
+        answer: "D",
+        explanation:
+          "Bir insanın sesinin aynı anda bütün şehirlerde yankılanması gerçekte mümkün değildir. Söz, etkisini büyütmek için abartılmıştır.",
+      },
+      {
+        id: "q3",
+        kind: "identify",
+        art: "Tezat",
+        points: 5000,
+        prompt: "Bu cümlede hangi söz sanatı vardır?",
+        sentence: "O gece hem hüzün hem sevinç vardı.",
+        choices: [
+          { id: "A", text: "Benzetme" },
+          { id: "B", text: "Abartma" },
+          { id: "C", text: "Tezat" },
+          { id: "D", text: "Kişileştirme" },
+        ],
+        answer: "C",
+        explanation:
+          "Hüzün ve sevinç birbirine zıttır. Bu iki duygu aynı cümlede karşı karşıya getirildiği için tezata başvurulmuştur.",
+      },
+    ],
+  },
+  {
+    id: 2,
+    name: "Siperdeki Söz",
+    eyebrow: "Aşama 2",
+    intro: "İkinci basamak. Özellikle kişileştirme ile konuşturmayı karıştırma.",
+    questions: [
+      {
+        id: "q4",
+        kind: "identify",
+        art: "Kişileştirme",
+        points: 10000,
+        prompt: "Bu cümlede hangi söz sanatı vardır?",
+        sentence: "Yaşlı çınar, şehitliğin başında yıllardır nöbet tutuyordu.",
+        choices: [
+          { id: "A", text: "Kişileştirme" },
+          { id: "B", text: "Konuşturma" },
+          { id: "C", text: "Benzetme" },
+          { id: "D", text: "Tezat" },
+        ],
+        answer: "A",
+        explanation:
+          "Çınar bir ağaçtır; nöbet tutmak ise insana özgü bir davranıştır. Ağaca insan özelliği verilmiş ama konuşturulmamıştır. Bu yüzden sanat kişileştirmedir.",
+      },
+      {
+        id: "q5",
+        kind: "identify",
+        art: "Konuşturma",
+        points: 25000,
+        prompt: "Bu cümlede hangi söz sanatı vardır?",
+        sentence: "Bayrak, rüzgârda doğrulup “Bu toprak benim yurdum.” dedi.",
+        choices: [
+          { id: "A", text: "Kişileştirme" },
+          { id: "B", text: "Konuşturma" },
+          { id: "C", text: "Abartma" },
+          { id: "D", text: "Tezat" },
+        ],
+        answer: "B",
+        explanation:
+          "Bayrak hem doğrulmuş hem de söz söylemiştir. İnsan dışı bir varlık konuşturulduğunda sanatın adı konuşturmadır. Yalnızca insan özelliği verilseydi kişileştirme olurdu.",
+      },
+      {
+        id: "q6",
+        kind: "identify",
+        art: "Benzetme",
+        points: 50000,
+        prompt: "Bu cümlede hangi söz sanatı vardır?",
+        sentence: "Askerlerin azmi, kayalara tutunan kartallar gibi dimdikti.",
+        choices: [
+          { id: "A", text: "Kişileştirme" },
+          { id: "B", text: "Abartma" },
+          { id: "C", text: "Konuşturma" },
+          { id: "D", text: "Benzetme" },
+        ],
+        answer: "D",
+        explanation:
+          "Askerlerin azmi, kartallara “gibi” edatıyla benzetilmiştir. Bu söz sanatı benzetmedir.",
+      },
+    ],
+  },
+  {
+    id: 3,
+    name: "Destanın Dili",
+    eyebrow: "Aşama 3",
+    intro: "Üçüncü basamak. Zıtlığı, abartıyı ve insan özelliği yüklemeyi ayır.",
+    questions: [
+      {
+        id: "q7",
+        kind: "identify",
+        art: "Tezat",
+        points: 100000,
+        prompt: "Bu cümlede hangi söz sanatı vardır?",
+        sentence: "Mehmetçik, en karanlık anda en aydınlık kararını verdi.",
+        choices: [
+          { id: "A", text: "Tezat" },
+          { id: "B", text: "Benzetme" },
+          { id: "C", text: "Abartma" },
+          { id: "D", text: "Kişileştirme" },
+        ],
+        answer: "A",
+        explanation:
+          "“Karanlık” ile “aydınlık” zıt anlamlı sözcüklerdir. Karşıt iki durum aynı cümlede bir araya getirilmiştir. Bu söz sanatı tezattır.",
+      },
+      {
+        id: "q8",
+        kind: "identify",
+        art: "Abartma",
+        points: 200000,
+        prompt: "Bu cümlede hangi söz sanatı vardır?",
+        sentence: "Bir hilal uğruna tek nefeste üç günlük yolu aldı.",
+        choices: [
+          { id: "A", text: "Konuşturma" },
+          { id: "B", text: "Tezat" },
+          { id: "C", text: "Abartma" },
+          { id: "D", text: "Benzetme" },
+        ],
+        answer: "C",
+        explanation:
+          "Üç günlük yolun tek nefeste alınması olağanüstü bir büyütmedir. Anlatımı güçlendirmek için abartma yapılmıştır.",
+      },
+      {
+        id: "q9",
+        kind: "identify",
+        art: "Kişileştirme",
+        points: 400000,
+        prompt: "Bu cümlede hangi söz sanatı vardır?",
+        sentence: "Rüzgâr, şehitliğin üstünde usulca dolaşıp yaprakları okşuyordu.",
+        choices: [
+          { id: "A", text: "Konuşturma" },
+          { id: "B", text: "Kişileştirme" },
+          { id: "C", text: "Abartma" },
+          { id: "D", text: "Tezat" },
+        ],
+        answer: "B",
+        explanation:
+          "Rüzgâra, insana özgü bir eylem olan okşamak yüklenmiştir. Söz söyletilmediği için bu kişileştirmedir, konuşturma değildir.",
+      },
+    ],
+  },
+  {
+    id: 4,
+    name: "Milyonerlik",
+    eyebrow: "Aşama 4",
+    intro: "Zirve. Birbirine benzeyen sanatları ayır ve doğru cümleyi seç.",
+    reminder:
+      "İnsan dışı varlık yalnızca insan gibi davranıyorsa kişileştirme, söz söylüyorsa konuşturmadır.",
+    questions: [
+      {
+        id: "q10",
+        kind: "identify",
+        art: "Konuşturma",
+        points: 500000,
+        prompt: "Bu cümlede hangi söz sanatı vardır?",
+        sentence:
+          "Toprak, eğilip Mehmetçik'in kulağına “Rahat uyu, ben buradayım.” diye fısıldadı.",
+        choices: [
+          { id: "A", text: "Konuşturma" },
+          { id: "B", text: "Kişileştirme" },
+          { id: "C", text: "Benzetme" },
+          { id: "D", text: "Abartma" },
+        ],
+        answer: "A",
+        explanation:
+          "Toprak eğilmiş ve cümle kurarak konuşmuştur. İnsan dışı varlık söz söylediği için sanat konuşturmadır.",
+      },
+      {
+        id: "q11",
+        kind: "which",
+        art: "Tezat",
+        points: 750000,
+        prompt: "Aşağıdaki cümlelerin hangisinde tezat vardır?",
+        sentence: "",
+        choices: [
+          { id: "A", text: "Vatan, evlatlarını bağrına bastı." },
+          { id: "B", text: "Gözleri gülüyor, içi ağlıyordu." },
+          { id: "C", text: "Bir narası yedi gün boyunca yankılandı." },
+          { id: "D", text: "Hilal, bir kalkan gibi duruyordu ufukta." },
+        ],
+        answer: "B",
+        explanation:
+          "B seçeneğinde gülmek ve ağlamak zıt durumlardır; bu tezattır. A kişileştirme, C abartma, D ise “gibi” ile yapılmış benzetmedir.",
+      },
+      {
+        id: "q12",
+        kind: "which",
+        art: "Konuşturma",
+        points: 1000000,
+        prompt: "Aşağıdaki cümlelerin hangisinde konuşturma vardır?",
+        sentence: "",
+        choices: [
+          { id: "A", text: "Tarih, bu kahramanlığın önünde eğildi." },
+          { id: "B", text: "O bakış, düşmanı kilometrelerce uzağa savurdu." },
+          { id: "C", text: "Yürekleri, çelikten kalkanlar gibi sağlamdı." },
+          {
+            id: "D",
+            text: "Ay, siperlere bakıp “Işığım bu gece size emanet.” dedi.",
+          },
+        ],
+        answer: "D",
+        explanation:
+          "D seçeneğinde ay konuşturulmuştur. A kişileştirmedir; tarih yalnızca eğilmiş, konuşmamıştır. B abartma, C benzetmedir.",
+      },
+    ],
+  },
+];
+
+export function formatPoints(value) {
+  return new Intl.NumberFormat("tr-TR").format(value);
+}
+
+export function stageMax(stage) {
+  return stage.questions.reduce((sum, question) => sum + question.points, 0);
+}
+
+export function earnedForStage(records, stageIndex) {
+  return records
+    .filter((record) => record.stageIndex === stageIndex)
+    .reduce((sum, record) => sum + record.earned, 0);
+}
+
+export function correctCount(records, stageIndex) {
+  return records.filter(
+    (record) => record.stageIndex === stageIndex && record.correct
+  ).length;
+}
+
+export function artSummary(records) {
+  return ARTS.map((art) => {
+    const rows = records.filter((record) => record.art === art.name);
+    return {
+      name: art.name,
+      hint: art.hint,
+      correct: rows.filter((record) => record.correct).length,
+      total: rows.length,
+    };
+  });
+}
+
+export function buildReport(name, records) {
+  const lines = [
+    "Söz Sanatları Milyoneri",
+    `Yarışmacı: ${name}`,
+    "7. sınıf Türkçe · Bir Hilal Uğruna",
+    "Her aşamanın puanı ayrı hesaplanmıştır.",
+    "",
+  ];
+
+  STAGES.forEach((stage, index) => {
+    const earned = earnedForStage(records, index);
+    const right = correctCount(records, index);
+    lines.push(
+      `${stage.eyebrow} ${stage.name}: ${formatPoints(earned)} / ${formatPoints(
+        stageMax(stage)
+      )} puan · ${right}/3 doğru`
+    );
+  });
+
+  lines.push("", "Söz sanatları:");
+  artSummary(records).forEach((art) => {
+    lines.push(`${art.name}: ${art.correct}/${art.total}`);
+  });
+
+  return lines.join("\n");
+}
